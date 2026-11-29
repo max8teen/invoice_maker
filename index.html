@@ -121,7 +121,7 @@ select{width:100%;padding:10px 11px;border:1px solid var(--ln);border-radius:6px
   <label>Phone</label><input id="sp" type="tel">
   <label>Email (optional)</label><input id="se">
   <label>Address</label><input id="sa">
-  <label>Logo image (optional)</label><input id="sl" type="file" accept="image/*">
+  <label>Logo image (optional)</label><input id="sl" type="file" accept="image/*"><label>Bill PDF size</label><select id="sz"><option value="a4">A4 (full page)</option><option value="a5">A5 (half page, like a bill pad)</option></select>
   <button style="margin-top:12px;width:100%" onclick="saveSet()">Save details</button>
  </div>
 </section>
@@ -150,7 +150,7 @@ function words(n){n=Math.round(n);if(!n)return 'Zero';var A=['','One','Two','Thr
  if(cr)p.push(h(cr)+' Crore');if(l)p.push(t(l)+' Lakh');if(th)p.push(t(th)+' Thousand');if(r)p.push(h(r));return p.join(' ')}
 var TT={new:'New bill',prev:'Bill',his:'History',set:'Settings'};
 function go(v){['new','prev','his','set'].forEach(function(x){$('v-'+x).classList.toggle('hide',x!==v)});$('bsc').textContent=TT[v];['new','his','set'].forEach(function(x){$('n-'+x).classList.toggle('on',x===v||(v==='prev'&&x==='new'))});
- if(v==='his')hist();if(v==='set'){$('sn').value=S.name;$('st').value=S.tag;$('sp').value=S.phone;$('se').value=S.email;$('sa').value=S.addr}window.scrollTo(0,0)}
+ if(v==='his')hist();if(v==='set'){$('sn').value=S.name;$('st').value=S.tag;$('sp').value=S.phone;$('se').value=S.email;$('sa').value=S.addr;$('sz').value=S.size||'a4'}window.scrollTo(0,0)}
 function swatches(){$('sw').innerHTML=Object.keys(TH).map(function(k){return '<button aria-label="'+k+'" class="'+(k===S.color?'on':'')+'" style="background:'+TH[k][0]+'" onclick="S.color=\''+k+'\';persist();theme();swatches()"></button>'}).join('')}
 function chipsOld(){$('pc').innerHTML=PP.map(function(p,i){return '<button onclick="addItem(PP['+i+'][0],1,PP['+i+'][2])">+ '+p[0]+'</button>'}).join('');
  $('sc').innerHTML=PS.map(function(p,i){return '<button onclick="addSvc(PS['+i+'][0],PS['+i+'][1],true)">+ '+p[0]+'</button>'}).join('');
@@ -167,8 +167,8 @@ function addItem(n,q,r){items.push({n:n,q:q,r:r});draw();grow('items')}
 function grow(id){var e=$(id).lastElementChild;if(e)e.classList.add('in')}
 function rm(arr,i,b){var l=b.closest('.line');if(l)l.classList.add('out');setTimeout(function(){arr.splice(i,1);draw()},240)}
 async function wa(){var b=$('wab'),tx=b.textContent;b.textContent='Preparing PDF…';b.disabled=true;
- try{var cv=await html2canvas($('inv'),{scale:2,backgroundColor:'#ffffff'});var pdf=new window.jspdf.jsPDF({unit:'pt',format:'a5'});var w=380,h=cv.height*w/cv.width;if(h>555){h=555;w=cv.width*h/cv.height}
-  pdf.addImage(cv.toDataURL('image/jpeg',0.95),'JPEG',(420-w)/2,20,w,h);
+ try{var Z=S.size==='a5'?{f:'a5',W:420,pw:419.53,ph:595.28}:{f:'a4',W:520,pw:595.28,ph:841.89};var wrap=document.createElement('div');wrap.style.cssText='position:fixed;left:-10000px;top:0;width:'+Z.W+'px;background:#fff;-webkit-text-size-adjust:100%';var c=$('inv').cloneNode(true);c.removeAttribute('id');c.style.cssText='margin:0;width:'+Z.W+'px';wrap.appendChild(c);document.body.appendChild(wrap);var cv;try{cv=await html2canvas(c,{scale:2,backgroundColor:'#ffffff',windowWidth:Z.W})}finally{wrap.remove()}var pdf=new window.jspdf.jsPDF({unit:'pt',format:Z.f});var m=24,w=Z.pw-2*m,h=cv.height*w/cv.width;if(h>Z.ph-2*m){h=Z.ph-2*m;w=cv.width*h/cv.height}
+  pdf.addImage(cv.toDataURL('image/jpeg',0.95),'JPEG',(Z.pw-w)/2,m,w,h);
   var f=new File([pdf.output('blob')],last.no+'.pdf',{type:'application/pdf'});
   if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:last.no});
   else alert('This browser cannot share a PDF file. The installed app will send the PDF straight to WhatsApp.')}
@@ -192,7 +192,7 @@ function show(v){last=v;var n=0,r=v.items.map(function(i){n++;return '<tr><td cl
 function waOld(){var v=last,t=S.name+'\nBill '+v.no+' ('+v.date+')\n'+v.items.map(function(i){return i.n+' x'+i.q+' = '+fm(i.q*i.r)}).join('\n')+(v.svcs.length?'\n'+v.svcs.map(function(s){return s.n+(s.sep?' = '+fm(s.r):' (included)')}).join('\n'):'')+'\nTotal: '+fm(v.t)+' (paid, '+v.pay+')\nThank you!';
  var p=(v.cp||'').replace(/\D/g,'');if(p.length===10)p='91'+p;var a=document.createElement('a');a.href='https://wa.me/'+p+'?text='+encodeURIComponent(t);a.target='_blank';a.rel='noopener';document.body.appendChild(a);a.click();a.remove()}
 function hist(){$('hl').innerHTML=H.length?H.map(function(v,i){return '<div class="hi" onclick="show(H['+i+'])"><span><b>'+v.no+'</b> '+esc(v.cn||'Customer')+'<br><small style="color:var(--mu)">'+v.date.split('-').reverse().join('-')+', '+esc(v.pay)+'</small></span><b>'+fm(v.t)+'</b></div>'}).join(''):'<p style="color:var(--mu)">No bills yet. Your saved bills will show here.</p>'}
-function saveSet(){S.name=$('sn').value;S.tag=$('st').value;S.phone=$('sp').value;S.email=$('se').value;S.addr=$('sa').value;var f=$('sl').files[0];
+function saveSet(){S.name=$('sn').value;S.tag=$('st').value;S.phone=$('sp').value;S.email=$('se').value;S.addr=$('sa').value;S.size=$('sz').value;var f=$('sl').files[0];
  function done(){persist();theme();go('new')}
  if(f&&f.size<400000){var r=new FileReader();r.onload=function(){S.logo=r.result;done()};r.readAsDataURL(f)}else done()}
 theme();chips();draw();
